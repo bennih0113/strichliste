@@ -64,12 +64,12 @@ h1{font:700 32px/1.05 'Space Grotesk',sans-serif;margin:0}
 <section class="tip" aria-live="polite">
 <h2 id="qn">Frage 1 von 13</h2>
 <div class="prob"><div id="wA">A<b id="xA">33 %</b></div><div id="wB">B<b id="xB">33 %</b></div><div id="wC">C<b id="xC">33 %</b></div></div>
-<p>Schätzung für die nächste Antwort, aus deiner Auswertung: In 77 % der aktuellen Folgen kam ein Buchstabe 5× und die anderen je 4× dran (12 Tafelfragen plus Finale). Je weiter das Spiel ist, desto mehr sagt sie. Nach 13 Strichen beginnt automatisch das nächste Spiel.</p>
+<p>Schätzung für die nächste Antwort aus dem 5-4-4-Muster (12 Tafelfragen plus Finale). Je weiter das Spiel ist, desto mehr sagt sie. Nach 13 Strichen beginnt automatisch das nächste Spiel. <span id="base"></span></p>
 </section>
 <p class="info">Heute insgesamt <strong id="tot">0</strong> · bisher am seltensten: <strong id="rare">–</strong></p>
 <div class="bars" id="bars"></div>
 <div id="log" aria-label="Verlauf"></div>
-<div class="row"><button id="undo">Rückgängig</button><button id="reset">Neu anfangen</button></div>
+<div class="row"><button id="undo">Rückgängig</button><button id="reset">Neu anfangen</button><button id="copy">Daten kopieren</button></div>
 <div id="sure">Heutige Striche löschen? <div class="row" style="margin-top:8px"><button id="yes">Ja, löschen</button><button id="no">Abbrechen</button></div></div>
 <p class="note">Die Striche werden pro Tag in diesem Browser gespeichert. Am nächsten Tag startest du automatisch bei null.</p>
 </main>
@@ -92,12 +92,15 @@ function draw(){
   $('log').textContent=seq.join(' ')||'Noch keine Striche';
   const g=seq.slice(Math.floor(t/13)*13),q=g.length,m2={A:0,B:0,C:0};g.forEach(x=>m2[x]++);
   $('qn').textContent=q===12?'Finalfrage (13 von 13)':'Frage '+(q+1)+' von 13';
+  const w=weight();$('base').textContent=`Grundlage: 26 ausgewertete Spiele${w.n?` + ${w.n} von dir gezählte`:''}, davon ${20+w.b} genau 5-4-4 (${Math.round(w.W*100)} %).`;
   const pr=predict(m2,q);const best=Math.max(...L.map(l=>pr[l]));
   L.forEach(l=>{$('x'+l).textContent=Math.round(pr[l]*100)+' %';$('w'+l).classList.toggle('best',q>0&&pr[l]===best&&pr[l]>0.34)});
 }
 function ff(k,n){let r=1;for(let i=0;i<n;i++)r*=(k-i);return r}
+function games(){const g=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!/^strichliste-\d/.test(k))continue;let v=[];try{v=JSON.parse(localStorage.getItem(k))||[]}catch(e){}for(let j=0;j+13<=v.length;j+=13)g.push(v.slice(j,j+13))}}catch(e){}return g}
+function weight(){const g=games(),b=g.filter(x=>{const c=L.map(l=>x.filter(y=>y===l).length).sort();return c[0]===4&&c[1]===4&&c[2]===5}).length;return {W:(20+b)/(26+g.length),n:g.length,b}}
 function predict(m,q){
-  const comps=[[5,4,4],[4,5,4],[4,4,5]],W=0.77;let ws=[],tot=0;
+  const comps=[[5,4,4],[4,5,4],[4,4,5]],W=weight().W;let ws=[],tot=0;
   comps.forEach(K=>{const lk=ff(K[0],m.A)*ff(K[1],m.B)*ff(K[2],m.C)/ff(13,q);const w=W/3*lk;ws.push([K,w]);tot+=w});
   const wr=(1-W)*Math.pow(1/3,q);tot+=wr;
   const p={A:wr/tot/3,B:wr/tot/3,C:wr/tot/3};
@@ -106,6 +109,7 @@ function predict(m,q){
 }
 function tick(){const k='strichliste-'+today();if(k!==key){key=k;load();draw()}}
 document.querySelectorAll('.pad').forEach(b=>b.addEventListener('click',()=>{tick();seq.push(b.dataset.l);save();draw();try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}}));
+$('copy').addEventListener('click',async()=>{const out=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^strichliste-\d/.test(k))out.push(k.slice(12)+' '+(JSON.parse(localStorage.getItem(k))||[]).join(''))}}catch(e){}const t=out.sort().join('\n')||'keine Daten';try{await navigator.clipboard.writeText(t);$('copy').textContent='Kopiert!'}catch(e){$('log').textContent=t;$('copy').textContent='Steht oben im Verlauf'}setTimeout(()=>$('copy').textContent='Daten kopieren',2500)});
 $('undo').addEventListener('click',()=>{seq.pop();save();draw()});
 $('reset').addEventListener('click',()=>$('sure').classList.add('on'));
 $('no').addEventListener('click',()=>$('sure').classList.remove('on'));
