@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Strichliste A B C</title>
+<meta name="claude:search" content="Eine Strichliste mit drei großen Knöpfen A, B und C. Man tippt nach jeder Quizfrage die richtige Antwort an, und die Seite zählt für den heutigen Tag mit, wie oft jeder Buchstabe dran war. Dazu gibt es einen Verlauf, Rückgängig und Zurücksetzen. Ähnlich wie ein Zähler oder Tally-Counter fürs Quiz.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0b0c);--ink:light-dark(#0b0b0c,#f4f4f2);--mute:light-dark(#5b5b60,#a2a2a8);--line:light-dark(#e4e4e6,#26262a);--mint:#b8f5d0;--A:#ff8a3d;--B:#3d8bff;--C:#b8f5d0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:560px;margin:0 auto;padding:16px 16px 40px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:4px 0 14px}
+h1{font:700 32px/1.05 'Space Grotesk',sans-serif;margin:0}
+#day{color:var(--mute);font-size:14px}
+.pads{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.pad{border:0;border-radius:18px;padding:16px 8px 14px;color:#0b0b0c;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:44vw;max-height:240px;justify-content:center;touch-action:manipulation;transition:transform .08s}
+.pad:active{transform:scale(.96)}
+.pad:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.pad b{font:700 64px/1 'Space Grotesk',sans-serif}
+.pad span{font:700 30px/1 'Space Grotesk',sans-serif}
+.pad small{font-size:13px;opacity:.75}
+#pA{background:var(--A)}#pB{background:var(--B)}#pC{background:var(--C)}
+</style>
+<header><h1>Strichliste</h1><span id="day"></span></header>
+<div class="pads">
+<button class="pad" id="pA" data-l="A"><b>A</b><span id="nA">0</span><small id="qA">0 %</small></button>
+<button class="pad" id="pB" data-l="B"><b>B</b><span id="nB">0</span><small id="qB">0 %</small></button>
+<button class="pad" id="pC" data-l="C"><b>C</b><span id="nC">0</span><small id="qC">0 %</small></button>
+</div>
+
+<style>
+.info{margin:16px 0 6px;font-size:15px;color:var(--mute)}
+.info strong{color:var(--ink)}
+.bars{display:grid;gap:6px;margin:10px 0 18px}
+.bar{display:grid;grid-template-columns:20px minmax(0,1fr) 34px;align-items:center;gap:8px;font:600 14px Inter}
+.bar i{display:block;height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.bar i u{display:block;height:100%;width:0;transition:width .2s}
+#log{font:500 20px/1.6 'Space Grotesk',monospace;letter-spacing:2px;overflow-wrap:anywhere;min-height:32px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:8px 0;margin:6px 0 14px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row button{flex:1 1 120px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 16px Inter;cursor:pointer}
+.row button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#sure{display:none;margin-top:10px;padding:12px;border-radius:12px;background:var(--line)}
+#sure.on{display:block}
+.note{margin-top:22px;font-size:13px;color:var(--mute)}
+</style>
+<p class="info">Heute insgesamt <strong id="tot">0</strong> · bisher am seltensten: <strong id="rare">–</strong></p>
+<div class="bars" id="bars"></div>
+<div id="log" aria-label="Verlauf"></div>
+<div class="row"><button id="undo">Rückgängig</button><button id="reset">Neu anfangen</button></div>
+<div id="sure">Heutige Striche löschen? <div class="row" style="margin-top:8px"><button id="yes">Ja, löschen</button><button id="no">Abbrechen</button></div></div>
+<p class="note">Die Striche werden pro Tag in diesem Browser gespeichert. Am nächsten Tag startest du automatisch bei null.</p>
+</main>
+
+<script>
+{
+const L=['A','B','C'];
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+let key='strichliste-'+today(),seq=[];
+const load=()=>{try{const v=JSON.parse(localStorage.getItem(key)||'[]');seq=Array.isArray(v)?v.filter(x=>L.includes(x)):[]}catch(e){seq=[]}};
+const save=()=>{try{localStorage.setItem(key,JSON.stringify(seq))}catch(e){}};
+const $=i=>document.getElementById(i);
+$('bars').innerHTML=L.map(l=>`<div class="bar"><span>${l}</span><i><u id="b${l}" style="background:var(--${l})"></u></i><span id="s${l}">0</span></div>`).join('');
+function draw(){
+  const d=new Date();$('day').textContent=d.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'long'});
+  const n={A:0,B:0,C:0};seq.forEach(x=>n[x]++);const t=seq.length,m=Math.max(1,...Object.values(n));
+  L.forEach(l=>{$('n'+l).textContent=n[l];$('q'+l).textContent=(t?Math.round(n[l]/t*100):0)+' %';$('s'+l).textContent=n[l];$('b'+l).style.width=(n[l]/m*100)+'%'});
+  $('tot').textContent=t;
+  const mn=Math.min(...Object.values(n)),r=L.filter(l=>n[l]===mn);$('rare').textContent=t?r.join(' / '):'–';
+  $('log').textContent=seq.join(' ')||'Noch keine Striche';
+}
+function tick(){const k='strichliste-'+today();if(k!==key){key=k;load();draw()}}
+document.querySelectorAll('.pad').forEach(b=>b.addEventListener('click',()=>{tick();seq.push(b.dataset.l);save();draw();try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}}));
+$('undo').addEventListener('click',()=>{seq.pop();save();draw()});
+$('reset').addEventListener('click',()=>$('sure').classList.add('on'));
+$('no').addEventListener('click',()=>$('sure').classList.remove('on'));
+$('yes').addEventListener('click',()=>{seq=[];save();draw();$('sure').classList.remove('on')});
+addEventListener('keydown',e=>{const k=e.key.toUpperCase();if(L.includes(k)&&!e.ctrlKey&&!e.metaKey){$('p'+k).click()}});
+setInterval(tick,60000);
+load();draw();
+}
+</script>
+</body>
+</html>
