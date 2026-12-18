@@ -60,9 +60,12 @@ h1{font:700 32px/1.05 'Space Grotesk',sans-serif;margin:0}
 .prob b{display:block;font:700 28px/1.1 'Space Grotesk',sans-serif}
 .prob div.best{outline:3px solid var(--ink)}
 .tip p{margin:8px 0 0;font-size:13px;color:var(--mute)}
+.tip.fin{background:#ffd84d;color:#0b0b0c}.tip.fin p{color:#3a3a3a}.tip.fin .prob div{background:#fff;color:#0b0b0c}
+#fh{display:none;font-weight:600}.tip.fin #fh{display:block}
 </style>
 <section class="tip" aria-live="polite">
 <h2 id="qn">Frage 1 von 13</h2>
+<p id="fh"></p>
 <div class="prob"><div id="wA">A<b id="xA">33 %</b></div><div id="wB">B<b id="xB">33 %</b></div><div id="wC">C<b id="xC">33 %</b></div></div>
 <p>Schätzung für die nächste Antwort aus dem 5-4-4-Muster (12 Tafelfragen plus Finale). Je weiter das Spiel ist, desto mehr sagt sie. Nach 13 Strichen beginnt automatisch das nächste Spiel. <span id="base"></span></p>
 </section>
@@ -92,6 +95,8 @@ function draw(){
   $('log').textContent=seq.join(' ')||'Noch keine Striche';
   const g=seq.slice(Math.floor(t/13)*13),q=g.length,m2={A:0,B:0,C:0};g.forEach(x=>m2[x]++);
   $('qn').textContent=q===12?'Finalfrage (13 von 13)':'Frage '+(q+1)+' von 13';
+  $('qn').closest('.tip').classList.toggle('fin',q===12);
+  if(q===12){const mn=Math.min(m2.A,m2.B,m2.C),r=L.filter(l=>m2[l]===mn);$('fh').textContent=r.length===1?`Bisher ${m2.A}× A, ${m2.B}× B, ${m2.C}× C. ${r[0]} fehlt noch zum 5-4-4. In unserer Auswertung stimmte das in 9 von 12 Fällen.`:`Bisher ${m2.A}× A, ${m2.B}× B, ${m2.C}× C. Kein Buchstabe fehlt eindeutig, hier hilft die Liste nicht.`}
   const w=weight();$('base').textContent=`Grundlage: 26 ausgewertete Spiele${w.n?` + ${w.n} von dir gezählte`:''}, davon ${20+w.b} genau 5-4-4 (${Math.round(w.W*100)} %).`;
   const pr=predict(m2,q);const best=Math.max(...L.map(l=>pr[l]));
   L.forEach(l=>{$('x'+l).textContent=Math.round(pr[l]*100)+' %';$('w'+l).classList.toggle('best',q>0&&pr[l]===best&&pr[l]>0.34)});
