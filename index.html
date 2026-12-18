@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Strichliste A B C</title>
-<meta name="claude:search" content="Eine Strichliste mit drei großen Knöpfen A, B und C. Man tippt nach jeder Quizfrage die richtige Antwort an, und die Seite zählt für den heutigen Tag mit, wie oft jeder Buchstabe dran war. Dazu gibt es einen Verlauf, Rückgängig und Zurücksetzen. Ähnlich wie ein Zähler oder Tally-Counter fürs Quiz.">
+<meta name="claude:search" content="Eine Strichliste mit drei großen Knöpfen A, B und C. Man tippt nach jeder Quizfrage die richtige Antwort an, und die Seite zählt für den heutigen Tag mit, wie oft jeder Buchstabe dran war, und schätzt in Prozent, welcher Buchstabe als Nächstes am wahrscheinlichsten ist. Dazu gibt es einen Verlauf, Rückgängig und Zurücksetzen. Ähnlich wie ein Zähler oder Tally-Counter fürs Quiz.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0b0b0c);--ink:light-dark(#0b0b0c,#f4f4f2);--mute:light-dark(#5b5b60,#a2a2a8);--line:light-dark(#e4e4e6,#26262a);--mint:#b8f5d0;--A:#ff8a3d;--B:#3d8bff;--C:#b8f5d0}
@@ -52,6 +52,20 @@ h1{font:700 32px/1.05 'Space Grotesk',sans-serif;margin:0}
 #sure.on{display:block}
 .note{margin-top:22px;font-size:13px;color:var(--mute)}
 </style>
+<style>
+.tip{margin:16px 0 0;padding:14px;border-radius:16px;background:var(--line)}
+.tip h2{font:700 18px/1.2 'Space Grotesk',sans-serif;margin:0 0 10px}
+.prob{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.prob div{border-radius:12px;padding:8px 4px;background:var(--bg)}
+.prob b{display:block;font:700 28px/1.1 'Space Grotesk',sans-serif}
+.prob div.best{outline:3px solid var(--ink)}
+.tip p{margin:8px 0 0;font-size:13px;color:var(--mute)}
+</style>
+<section class="tip" aria-live="polite">
+<h2 id="qn">Frage 1 von 13</h2>
+<div class="prob"><div id="wA">A<b id="xA">33 %</b></div><div id="wB">B<b id="xB">33 %</b></div><div id="wC">C<b id="xC">33 %</b></div></div>
+<p>Schätzung für die nächste Antwort, aus deiner Auswertung: In 77 % der aktuellen Folgen kam ein Buchstabe 5× und die anderen je 4× dran (12 Tafelfragen plus Finale). Je weiter das Spiel ist, desto mehr sagt sie. Nach 13 Strichen beginnt automatisch das nächste Spiel.</p>
+</section>
 <p class="info">Heute insgesamt <strong id="tot">0</strong> · bisher am seltensten: <strong id="rare">–</strong></p>
 <div class="bars" id="bars"></div>
 <div id="log" aria-label="Verlauf"></div>
@@ -76,6 +90,19 @@ function draw(){
   $('tot').textContent=t;
   const mn=Math.min(...Object.values(n)),r=L.filter(l=>n[l]===mn);$('rare').textContent=t?r.join(' / '):'–';
   $('log').textContent=seq.join(' ')||'Noch keine Striche';
+  const g=seq.slice(Math.floor(t/13)*13),q=g.length,m2={A:0,B:0,C:0};g.forEach(x=>m2[x]++);
+  $('qn').textContent=q===12?'Finalfrage (13 von 13)':'Frage '+(q+1)+' von 13';
+  const pr=predict(m2,q);const best=Math.max(...L.map(l=>pr[l]));
+  L.forEach(l=>{$('x'+l).textContent=Math.round(pr[l]*100)+' %';$('w'+l).classList.toggle('best',q>0&&pr[l]===best&&pr[l]>0.34)});
+}
+function ff(k,n){let r=1;for(let i=0;i<n;i++)r*=(k-i);return r}
+function predict(m,q){
+  const comps=[[5,4,4],[4,5,4],[4,4,5]],W=0.77;let ws=[],tot=0;
+  comps.forEach(K=>{const lk=ff(K[0],m.A)*ff(K[1],m.B)*ff(K[2],m.C)/ff(13,q);const w=W/3*lk;ws.push([K,w]);tot+=w});
+  const wr=(1-W)*Math.pow(1/3,q);tot+=wr;
+  const p={A:wr/tot/3,B:wr/tot/3,C:wr/tot/3};
+  if(q<13)ws.forEach(([K,w])=>{if(!w)return;L.forEach((l,i)=>{p[l]+=w/tot*(K[i]-m[l])/(13-q)})});
+  return p;
 }
 function tick(){const k='strichliste-'+today();if(k!==key){key=k;load();draw()}}
 document.querySelectorAll('.pad').forEach(b=>b.addEventListener('click',()=>{tick();seq.push(b.dataset.l);save();draw();try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}}));
